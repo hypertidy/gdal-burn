@@ -35,9 +35,12 @@ target_compile_options(gdal_BURN PRIVATE
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra>)
 
 include(GNUInstallDirs)
-set(GDAL_BURN_PLUGIN_DIR "${CMAKE_INSTALL_LIBDIR}/gdalplugins" CACHE PATH
-    "Install directory for the plugin (point GDAL_DRIVER_PATH at it)")
-install(TARGETS gdal_BURN LIBRARY DESTINATION ${GDAL_BURN_PLUGIN_DIR})
+set(GDAL_BURN_PLUGIN_DIR "${CMAKE_INSTALL_LIBDIR}/gdalplugins" CACHE STRING
+    "Install directory for the plugin, relative to the install prefix or absolute (point GDAL_DRIVER_PATH at it)")
+# Install with --component plugin to leave out the controlledburn core's own
+# install rules.
+install(TARGETS gdal_BURN LIBRARY DESTINATION ${GDAL_BURN_PLUGIN_DIR}
+        COMPONENT plugin)
 
 enable_testing()
 add_test(NAME roundtrip

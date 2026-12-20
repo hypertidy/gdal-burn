@@ -13,7 +13,7 @@ RUN cmake -S . -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/opt/gdal-burn -DGDAL_BURN_PLUGIN_DIR=plugins \
  && cmake --build /build \
  && GDAL_DRIVER_PATH=/build ctest --test-dir /build --output-on-failure \
- && cmake --install /build
+ && cmake --install /build --component plugin
 
 # The plugin on top of the stock GDAL image, nothing else.
 FROM ${GDAL_IMAGE} AS plugin
