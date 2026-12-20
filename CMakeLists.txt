@@ -26,6 +26,7 @@ endif()
 # GDALRegisterMe().
 add_library(gdal_BURN MODULE
   src/burndriver.cpp
+  src/burndataset.cpp
   src/burnalg_create.cpp
   src/burnalg_materialize.cpp
   src/burnio.cpp)

@@ -1,8 +1,6 @@
 // Registers the BURN driver and its "gdal driver burn ..." algorithms.
-//
-// The driver does not open burns as rasters yet (Stage 2 of the plan); for
-// now it exists to identify burn directories and to carry the algorithms.
 #include "burnalg.hpp"
+#include "burndataset.hpp"
 #include "burnio.hpp"
 
 #include "gdal_priv.h"
@@ -46,7 +44,10 @@ void GDALRegisterMe()
                               "Sparse burn tables (controlledburn)");
     poDriver->SetMetadataItem(GDAL_DMD_HELPTOPIC,
                               "https://github.com/hypertidy/gdal-burn");
+    poDriver->SetMetadataItem(GDAL_DMD_OPENOPTIONLIST,
+                              gdalburn::BurnOpenOptionList());
     poDriver->pfnIdentify = BurnIdentify;
+    poDriver->pfnOpen = gdalburn::OpenBurnDataset;
     poDriver->pfnInstantiateAlgorithm = BurnInstantiateAlgorithm;
     poDriver->DeclareAlgorithm({"create"});
     poDriver->DeclareAlgorithm({"materialize"});

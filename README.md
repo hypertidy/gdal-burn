@@ -19,12 +19,16 @@ Formats and commands will change.
   grid and burn options.
 - `gdal driver burn materialize`: write a burn as a raster of summed coverage,
   feature count, or last feature id.
-- The BURN driver identifies burn directories. It does not open them as
-  rasters yet.
+- The BURN raster driver opens a burn directory as a one-band raster, so
+  `gdalinfo`, `gdal_translate`, `gdalwarp` and friends read it directly.
+  Open option `VALUE=coverage|count|id`. Values are computed per block from
+  the tables, and `GetDataCoverageStatus` reports empty blocks, so
+  `gdal_translate -co SPARSE_OK=TRUE` skips them.
 
 ```sh
 gdal driver burn create polygons.gpkg out.burn --like dem.tif
 gdal driver burn materialize out.burn coverage.tif
+gdal_translate -oo VALUE=id out.burn ids.tif
 ```
 
 ## Build
@@ -58,8 +62,8 @@ docker run --rm -v $PWD:/data gdal-burn gdal driver burn create /data/in.gpkg /d
 
 ## Next
 
-- Raster read in the BURN driver: bands computed from the tables, block reads
-  by row group, `GetDataCoverageStatus` for empty blocks.
+- Raster reads that fetch only the row groups a block needs; the driver
+  reads all tables at open for now.
 - Arrow C Data Interface out of the burn (`ArrowArrayStream` per table) for
   Python and R. Tables are already written as Arrow batches.
 - `gdal driver burn zonal`: join a burn to a value raster and summarise by

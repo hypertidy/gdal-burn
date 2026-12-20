@@ -17,6 +17,9 @@ mean=$(gdalinfo -stats "$W/cov.tif" | sed -n 's/.*STATISTICS_MEAN=//p')
 echo "mean coverage: $mean"
 awk -v m="$mean" 'BEGIN { d = m - 0.64148; if (d < 0) d = -d; exit !(d < 1e-6) }'
 gdal driver burn materialize "$W/poly.burn" "$W/id.tif" --value id
+# The burn opens as a raster through the BURN driver.
+gdalinfo "$W/poly.burn" | grep -q '^Driver: BURN/'
+gdalinfo -oo VALUE=id "$W/poly.burn" | grep -q 'Type=Int32'
 if gdal --formats | grep -q '^ *Parquet '; then
     gdal driver burn create "$W/poly.geojson" "$W/pq.burn" \
         --extent 0,0,10,10 --size 20,20 --table-format Parquet
