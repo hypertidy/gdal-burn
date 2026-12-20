@@ -1,0 +1,73 @@
+# gdal-burn
+
+A GDAL plugin for sparse rasterization with
+[controlledburn](https://github.com/hypertidy/controlledburn): burn polygons,
+lines and points onto a grid as tables of runs and boundary cells, with exact
+coverage fractions, and turn them into rasters only when needed.
+
+Status: scaffold (Stage 2 of the
+[plan](https://claude.ai/artifact/RzMwwYBtEGWY3J9mNZYG9P), started early).
+Formats and commands will change.
+
+## What works
+
+- `gdal driver burn create`: burn the features of a vector layer onto a grid
+  given by `--like <raster>` or `--extent` and `--size`, in `coverage` or
+  `approx` mode, on all cores. Writes a burn directory: one table each for
+  runs, edges, lines, points, notes and features (Parquet when GDAL has the
+  Parquet driver, else CSV, or `--table-format`), plus `manifest.json` with the
+  grid and burn options.
+- `gdal driver burn materialize`: write a burn as a raster of summed coverage,
+  feature count, or last feature id.
+- The BURN driver identifies burn directories. It does not open them as
+  rasters yet.
+
+```sh
+gdal driver burn create polygons.gpkg out.burn --like dem.tif
+gdal driver burn materialize out.burn coverage.tif
+```
+
+## Build
+
+Needs GDAL 3.12 or later (for the `gdal` command's driver algorithms) and a
+C++17 compiler. The controlledburn C++ core is fetched at configure time, at
+the commit pinned in `CMakeLists.txt`; pass
+`-DCONTROLLEDBURN_SOURCE_DIR=/path/to/controlledburn` to use a local checkout.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+export GDAL_DRIVER_PATH=$PWD/build
+gdal driver burn --help
+```
+
+With conda-forge: `libgdal-core cmake ninja cxx-compiler` is enough to build
+and test. Add `libgdal-arrow-parquet` for Parquet tables.
+
+Docker:
+
+```sh
+docker build -f docker/Dockerfile --target plugin -t gdal-burn .
+docker run --rm -v $PWD:/data gdal-burn gdal driver burn create /data/in.gpkg /data/out.burn --like /data/grid.tif
+```
+
+## Next
+
+- Raster read in the BURN driver: bands computed from the tables, block reads
+  by row group, `GetDataCoverageStatus` for empty blocks.
+- Arrow C Data Interface in and out (`ArrowArrayStream` per table).
+- `gdal driver burn zonal`: join a burn to a value raster and summarise by
+  feature.
+- Rotated, rectilinear and curvilinear grids through index space.
+- The lab image: GEOS main, exactextract, the controlledburn Rust crate, and
+  the November experiments as a differential harness.
+
+## Provenance
+
+This repository was written with Claude (an LLM), directed and reviewed by
+Michael Sumner. It is not part of GDAL. GDAL's policy on AI tools (RFC 111)
+means that nothing here is submitted to GDAL as it stands; any upstream work
+is written separately by a person.
+
+Apache License 2.0; see `LICENSE` and `NOTICE`.

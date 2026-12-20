@@ -1,0 +1,11 @@
+gdal-burn
+Copyright 2026 Michael Sumner
+
+A GDAL plugin for sparse rasterization with controlledburn.
+
+The controlledburn C++ core (https://github.com/hypertidy/controlledburn,
+cpp/), Copyright 2025-2026 Michael Sumner, Apache License 2.0, is fetched
+at build time. It includes code derived from exactextract
+(https://github.com/isciences/exactextract), Copyright 2018-2022
+ISciences, LLC, Apache License 2.0, and from the fasterize R package,
+Copyright 2017 EcoHealth Alliance, MIT License.

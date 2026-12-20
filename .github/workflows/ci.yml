@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 18 * * 1"  # weekly, to catch GDAL master changes
+  workflow_dispatch:
+
+jobs:
+  conda:
+    name: conda-forge GDAL ${{ matrix.gdal }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        gdal: ["3.12", "3.13"]
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: burn
+          create-args: >-
+            libgdal-core=${{ matrix.gdal }} cmake ninja cxx-compiler
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  docker:
+    name: docker (GDAL master)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f docker/Dockerfile --target plugin -t gdal-burn .
+      - run: docker run --rm gdal-burn gdal driver burn --help
