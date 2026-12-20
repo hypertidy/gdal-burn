@@ -17,4 +17,12 @@ mean=$(gdalinfo -stats "$W/cov.tif" | sed -n 's/.*STATISTICS_MEAN=//p')
 echo "mean coverage: $mean"
 awk -v m="$mean" 'BEGIN { d = m - 0.64148; if (d < 0) d = -d; exit !(d < 1e-6) }'
 gdal driver burn materialize "$W/poly.burn" "$W/id.tif" --value id
+if gdal --formats | grep -q '^ *Parquet '; then
+    gdal driver burn create "$W/poly.geojson" "$W/pq.burn" \
+        --extent 0,0,10,10 --size 20,20 --table-format Parquet
+    gdal driver burn materialize "$W/pq.burn" "$W/pq.tif"
+    mean=$(gdalinfo -stats "$W/pq.tif" | sed -n 's/.*STATISTICS_MEAN=//p')
+    echo "parquet mean coverage: $mean"
+    awk -v m="$mean" 'BEGIN { d = m - 0.64148; if (d < 0) d = -d; exit !(d < 1e-6) }'
+fi
 echo "roundtrip OK"

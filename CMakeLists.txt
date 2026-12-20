@@ -43,7 +43,16 @@ install(TARGETS gdal_BURN LIBRARY DESTINATION ${GDAL_BURN_PLUGIN_DIR}
         COMPONENT plugin)
 
 enable_testing()
+# Setting GDAL_DRIVER_PATH hides GDAL's own plugin directory (where
+# conda-forge puts Parquet), so the tests list it too.
+find_program(GDAL_BURN_GDAL_CONFIG gdal-config)
+if(GDAL_BURN_GDAL_CONFIG)
+  execute_process(COMMAND ${GDAL_BURN_GDAL_CONFIG} --plugindir
+                  OUTPUT_VARIABLE GDAL_OWN_PLUGIN_DIR
+                  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
 add_test(NAME roundtrip
-  COMMAND ${CMAKE_COMMAND} -E env GDAL_DRIVER_PATH=$<TARGET_FILE_DIR:gdal_BURN>
+  COMMAND ${CMAKE_COMMAND} -E env
+          "GDAL_DRIVER_PATH=$<TARGET_FILE_DIR:gdal_BURN>:${GDAL_OWN_PLUGIN_DIR}"
           sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/roundtrip.sh
           ${CMAKE_CURRENT_BINARY_DIR}/test-roundtrip)

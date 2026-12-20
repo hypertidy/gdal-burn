@@ -38,9 +38,13 @@ the commit pinned in `CMakeLists.txt`; pass
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
-export GDAL_DRIVER_PATH=$PWD/build
+export GDAL_DRIVER_PATH=$PWD/build:$(gdal-config --plugindir)
 gdal driver burn --help
 ```
+
+Setting `GDAL_DRIVER_PATH` replaces GDAL's default plugin directory, so
+keep that directory in the list (as above) or drivers such as Parquet
+disappear.
 
 With conda-forge: `libgdal-core cmake ninja cxx-compiler` is enough to build
 and test. Add `libgdal-arrow-parquet` for Parquet tables.
@@ -56,7 +60,8 @@ docker run --rm -v $PWD:/data gdal-burn gdal driver burn create /data/in.gpkg /d
 
 - Raster read in the BURN driver: bands computed from the tables, block reads
   by row group, `GetDataCoverageStatus` for empty blocks.
-- Arrow C Data Interface in and out (`ArrowArrayStream` per table).
+- Arrow C Data Interface out of the burn (`ArrowArrayStream` per table) for
+  Python and R. Tables are already written as Arrow batches.
 - `gdal driver burn zonal`: join a burn to a value raster and summarise by
   feature.
 - Rotated, rectilinear and curvilinear grids through index space.
