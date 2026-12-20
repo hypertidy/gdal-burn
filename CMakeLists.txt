@@ -30,6 +30,8 @@ add_library(gdal_BURN MODULE
   src/burnalg_create.cpp
   src/burnalg_materialize.cpp
   src/burnalg_zonal.cpp
+  src/burnalg_convert.cpp
+  src/burnalg_info.cpp
   src/burnio.cpp)
 set_target_properties(gdal_BURN PROPERTIES PREFIX "")
 target_link_libraries(gdal_BURN PRIVATE GDAL::GDAL controlledburn)
@@ -58,3 +60,8 @@ add_test(NAME roundtrip
           "GDAL_DRIVER_PATH=$<TARGET_FILE_DIR:gdal_BURN>:${GDAL_OWN_PLUGIN_DIR}"
           sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/roundtrip.sh
           ${CMAKE_CURRENT_BINARY_DIR}/test-roundtrip)
+add_test(NAME features
+  COMMAND ${CMAKE_COMMAND} -E env
+          "GDAL_DRIVER_PATH=$<TARGET_FILE_DIR:gdal_BURN>:${GDAL_OWN_PLUGIN_DIR}"
+          sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/features.sh
+          ${CMAKE_CURRENT_BINARY_DIR}/test-features)

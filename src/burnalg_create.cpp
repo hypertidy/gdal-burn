@@ -53,6 +53,25 @@ class BurnCreateAlgorithm final : public GDALAlgorithm
         AddArg("table-format", 0,
                "OGR driver for the tables (default: Parquet, else CSV)",
                &m_tableFormat);
+        AddArg("layout", 0,
+               "Polygon tables: runs-edges (controlledburn) or stretches "
+               "(burnscars)",
+               &m_layout)
+            .SetChoices("runs-edges", "stretches")
+            .SetDefault(m_layout);
+        AddArg("tile-size", 0,
+               "Tile size in cells: width,height (records are grouped by "
+               "tile; 0,0 for one tile)",
+               &m_tileSize)
+            .SetMinCount(2)
+            .SetMaxCount(2)
+            .SetRepeatedArgAllowed(false);
+        AddArg("id-type", 0, "Integer type of the feature id columns",
+               &m_idType)
+            .SetChoices("int32", "int64")
+            .SetDefault(m_idType);
+        AddArg("where", 0, "Attribute filter on the input layer", &m_where);
+        AddProgressArg();
     }
 
   protected:
@@ -70,6 +89,57 @@ class BurnCreateAlgorithm final : public GDALAlgorithm
     std::string m_mode = "coverage";
     int m_threads = 0;
     std::string m_tableFormat{};
+    std::string m_layout = "runs-edges";
+    std::vector<int> m_tileSize{};
+    std::string m_idType = "int32";
+    std::string m_where{};
+};
+
+// Grid coordinates to controlledburn's index space (x = column,
+// y = -line), for grids that are not north-up.
+class IndexSpaceTransform final : public OGRCoordinateTransformation
+{
+  public:
+    explicit IndexSpaceTransform(const Grid &grid) : m_grid(grid)
+    {
+    }
+
+    const OGRSpatialReference *GetSourceCS() const override
+    {
+        return nullptr;
+    }
+
+    const OGRSpatialReference *GetTargetCS() const override
+    {
+        return nullptr;
+    }
+
+    int Transform(size_t nCount, double *x, double *y, double *, double *,
+                  int *pabSuccess) override
+    {
+        bool ok = true;
+        for (size_t i = 0; i < nCount; ++i)
+        {
+            const bool b = m_grid.ToIndexSpace(x[i], y[i]);
+            if (pabSuccess)
+                pabSuccess[i] = b;
+            ok = ok && b;
+        }
+        return ok;
+    }
+
+    OGRCoordinateTransformation *Clone() const override
+    {
+        return new IndexSpaceTransform(m_grid);
+    }
+
+    OGRCoordinateTransformation *GetInverse() const override
+    {
+        return nullptr;
+    }
+
+  private:
+    Grid m_grid;
 };
 
 bool BurnCreateAlgorithm::MakeGrid(OGRLayer *poLayer, Grid &grid)
@@ -89,11 +159,11 @@ bool BurnCreateAlgorithm::MakeGrid(OGRLayer *poLayer, Grid &grid)
                         "%s has no geotransform", m_like.GetName().c_str());
             return false;
         }
-        if (gt[2] != 0 || gt[4] != 0 || !(gt[5] < 0))
+        if (gt[1] * gt[5] - gt[2] * gt[4] == 0)
         {
-            ReportError(CE_Failure, CPLE_NotSupported,
-                        "Only north-up grids without rotation are supported "
-                        "so far");
+            ReportError(CE_Failure, CPLE_AppDefined,
+                        "%s has a degenerate geotransform",
+                        m_like.GetName().c_str());
             return false;
         }
         for (int i = 0; i < 6; ++i)
@@ -125,7 +195,8 @@ bool BurnCreateAlgorithm::MakeGrid(OGRLayer *poLayer, Grid &grid)
     return true;
 }
 
-bool BurnCreateAlgorithm::RunImpl(GDALProgressFunc, void *)
+bool BurnCreateAlgorithm::RunImpl(GDALProgressFunc pfnProgress,
+                                  void *pProgressData)
 {
     auto poSrcDS = m_input.GetDatasetRef();
     OGRLayer *poLayer = m_layer.empty() ? poSrcDS->GetLayer(0)
@@ -136,18 +207,41 @@ bool BurnCreateAlgorithm::RunImpl(GDALProgressFunc, void *)
         return false;
     }
 
-    Burn burn;
-    burn.mode = m_mode;
-    if (!MakeGrid(poLayer, burn.grid))
+    if (!m_where.empty() &&
+        poLayer->SetAttributeFilter(m_where.c_str()) != OGRERR_NONE)
         return false;
+
+    Burn burn;
+    burn.info.mode = m_mode;
+    if (!MakeGrid(poLayer, burn.info.grid))
+        return false;
+    ParseLayout(m_layout, burn.info.layout);
+    burn.info.id64 = m_idType == "int64";
+    int tileW = 512, tileH = 512;
+    if (m_tileSize.size() == 2)
+    {
+        tileW = m_tileSize[0];
+        tileH = m_tileSize[1];
+        if (tileW < 0 || tileH < 0)
+        {
+            ReportError(CE_Failure, CPLE_IllegalArg, "Invalid --tile-size");
+            return false;
+        }
+    }
+    burn.info.tiling.Init(burn.info.grid, tileW, tileH);
+    burn.info.tiled = true;
+    const Grid &grid = burn.info.grid;
+    std::unique_ptr<IndexSpaceTransform> poIndexCT;
+    if (!grid.NorthUp())
+        poIndexCT = std::make_unique<IndexSpaceTransform>(grid);
 
     std::unique_ptr<OGRCoordinateTransformation> poCT;
     const OGRSpatialReference *poLayerSRS = poLayer->GetSpatialRef();
-    if (poLayerSRS && !burn.grid.srs_wkt.empty())
+    if (poLayerSRS && !grid.srs_wkt.empty())
     {
         OGRSpatialReference oGridSRS;
         oGridSRS.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER);
-        oGridSRS.importFromWkt(burn.grid.srs_wkt.c_str());
+        oGridSRS.importFromWkt(grid.srs_wkt.c_str());
         if (!poLayerSRS->IsSame(&oGridSRS))
         {
             poCT.reset(
@@ -172,6 +266,14 @@ bool BurnCreateAlgorithm::RunImpl(GDALProgressFunc, void *)
                             static_cast<GIntBig>(poFeature->GetFID()));
                 return false;
             }
+            if (poIndexCT && poGeom->transform(poIndexCT.get()) != OGRERR_NONE)
+            {
+                ReportError(CE_Failure, CPLE_AppDefined,
+                            "Cannot map feature " CPL_FRMT_GIB
+                            " to the grid",
+                            static_cast<GIntBig>(poFeature->GetFID()));
+                return false;
+            }
             buf.resize(poGeom->WkbSize());
             poGeom->exportToWkb(wkbNDR, buf.data(), wkbVariantIso);
         }
@@ -184,17 +286,30 @@ bool BurnCreateAlgorithm::RunImpl(GDALProgressFunc, void *)
 
     const auto opts = m_mode == "approx" ? controlledburn::BurnOptions::approx()
                                          : controlledburn::BurnOptions::coverage();
+    if (pfnProgress && !pfnProgress(0.1, "", pProgressData))
+        return false;
     try
     {
-        burn.result = controlledburn::burn_wkb_par(
-            spans, burn.grid.Spec(), opts, static_cast<unsigned>(m_threads));
+        const auto res = controlledburn::burn_wkb_par(
+            spans, grid.Spec(), opts, static_cast<unsigned>(m_threads));
+        burn.rec.Append(res);
+        for (const auto &note : res.notes)
+            burn.notes.push_back({note.geom_index, note.message});
     }
     catch (const std::exception &e)
     {
         ReportError(CE_Failure, CPLE_AppDefined, "Burn failed: %s", e.what());
         return false;
     }
-    return WriteBurn(m_output, m_tableFormat, burn);
+    wkb.clear();
+    spans.clear();
+    void *pScaled =
+        GDALCreateScaledProgress(0.5, 1.0, pfnProgress, pProgressData);
+    const bool ok =
+        WriteBurn(m_output, m_tableFormat, burn,
+                  pScaled ? GDALScaledProgress : nullptr, pScaled);
+    GDALDestroyScaledProgress(pScaled);
+    return ok;
 }
 
 }  // namespace

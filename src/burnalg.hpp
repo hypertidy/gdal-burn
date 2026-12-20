@@ -9,6 +9,8 @@ namespace gdalburn
 GDALAlgorithm *NewCreateAlgorithm();
 GDALAlgorithm *NewMaterializeAlgorithm();
 GDALAlgorithm *NewZonalAlgorithm();
+GDALAlgorithm *NewConvertAlgorithm();
+GDALAlgorithm *NewInfoAlgorithm();
 
 }  // namespace gdalburn
 

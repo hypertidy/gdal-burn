@@ -30,12 +30,14 @@ class BurnMaterializeAlgorithm final : public GDALAlgorithm
         AddArg("output-format", 'f', "Output raster driver", &m_format)
             .SetDefault(m_format);
         AddArg("value", 0,
-               "coverage (summed fraction), count (features per cell) or "
-               "id (last feature id, -1 where none)",
+               "coverage (summed fraction), count (polygon records per "
+               "cell), id (largest feature id, -1 where none), length "
+               "(summed line length) or points (points per cell)",
                &m_value)
-            .SetChoices("coverage", "count", "id")
+            .SetChoices("coverage", "count", "id", "length", "points")
             .SetDefault(m_value);
         AddCreationOptionsArg(&m_creationOptions);
+        AddProgressArg();
     }
 
   protected:
