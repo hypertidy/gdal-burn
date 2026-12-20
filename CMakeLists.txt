@@ -29,6 +29,7 @@ add_library(gdal_BURN MODULE
   src/burndataset.cpp
   src/burnalg_create.cpp
   src/burnalg_materialize.cpp
+  src/burnalg_zonal.cpp
   src/burnio.cpp)
 set_target_properties(gdal_BURN PROPERTIES PREFIX "")
 target_link_libraries(gdal_BURN PRIVATE GDAL::GDAL controlledburn)

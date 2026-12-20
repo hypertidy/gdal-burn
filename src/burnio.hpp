@@ -35,6 +35,44 @@ struct Burn
     std::vector<int64_t> fids;  // source FID for each id
 };
 
+// Record indices grouped by row, compressed-sparse-row style: the records
+// of row r are order[offsets[r]] .. order[offsets[r + 1] - 1], in the
+// burn's order (which is id-major, so the last one seen for a cell has the
+// largest id).
+struct RowIndex
+{
+    std::vector<size_t> offsets;
+    std::vector<size_t> order;
+
+    template <class Records> void Build(const Records &recs, int nRows)
+    {
+        offsets.assign(static_cast<size_t>(nRows) + 1, 0);
+        for (const auto &r : recs)
+            if (r.row >= 0 && r.row < nRows)
+                ++offsets[static_cast<size_t>(r.row) + 1];
+        for (int i = 0; i < nRows; ++i)
+            offsets[i + 1] += offsets[i];
+        order.resize(offsets.back());
+        std::vector<size_t> next(offsets.begin(), offsets.end() - 1);
+        for (size_t i = 0; i < recs.size(); ++i)
+        {
+            const int row = recs[i].row;
+            if (row >= 0 && row < nRows)
+                order[next[row]++] = i;
+        }
+    }
+
+    size_t Begin(int row) const
+    {
+        return offsets[row];
+    }
+
+    size_t End(int row) const
+    {
+        return offsets[static_cast<size_t>(row) + 1];
+    }
+};
+
 // Writes the burn into directory osDir (created if missing). osFormat is an
 // OGR driver short name; an empty string picks Parquet when available,
 // otherwise CSV.

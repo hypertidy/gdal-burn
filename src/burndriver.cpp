@@ -23,6 +23,8 @@ GDALAlgorithm *BurnInstantiateAlgorithm(const std::vector<std::string> &aosPath)
         return gdalburn::NewCreateAlgorithm();
     if (aosPath[0] == "materialize")
         return gdalburn::NewMaterializeAlgorithm();
+    if (aosPath[0] == "zonal")
+        return gdalburn::NewZonalAlgorithm();
     return nullptr;
 }
 
@@ -51,5 +53,6 @@ void GDALRegisterMe()
     poDriver->pfnInstantiateAlgorithm = BurnInstantiateAlgorithm;
     poDriver->DeclareAlgorithm({"create"});
     poDriver->DeclareAlgorithm({"materialize"});
+    poDriver->DeclareAlgorithm({"zonal"});
     GetGDALDriverManager()->RegisterDriver(poDriver);
 }

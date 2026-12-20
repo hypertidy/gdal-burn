@@ -450,6 +450,17 @@ bool ReadBurn(const std::string &osDir, Burn &burn)
                          res.points.push_back({f.GetFieldAsInteger(0),
                                                f.GetFieldAsInteger(1),
                                                f.GetFieldAsInteger(2)});
+                     }) &&
+           ReadTable(osDir, oTables, "features",
+                     [&burn](const OGRFeature &f)
+                     {
+                         const int id = f.GetFieldAsInteger(0);
+                         if (id < 0)
+                             return;
+                         if (static_cast<size_t>(id) >= burn.fids.size())
+                             burn.fids.resize(static_cast<size_t>(id) + 1, -1);
+                         burn.fids[static_cast<size_t>(id)] =
+                             f.GetFieldAsInteger64(1);
                      });
 }
 

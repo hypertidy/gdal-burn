@@ -17,6 +17,11 @@ mean=$(gdalinfo -stats "$W/cov.tif" | sed -n 's/.*STATISTICS_MEAN=//p')
 echo "mean coverage: $mean"
 awk -v m="$mean" 'BEGIN { d = m - 0.64148; if (d < 0) d = -d; exit !(d < 1e-6) }'
 gdal driver burn materialize "$W/poly.burn" "$W/id.tif" --value id
+# Zonal weights sum to the covered cells: 64.148 / 0.25 = 256.592.
+gdal driver burn zonal "$W/poly.burn" "$W/cov.tif" "$W/zonal.csv"
+weight=$(sed -n 2p "$W/zonal.csv" | cut -d, -f3)
+echo "zonal weight: $weight"
+awk -v w="$weight" 'BEGIN { d = w - 256.592; if (d < 0) d = -d; exit !(d < 1e-4) }'
 # The burn opens as a raster through the BURN driver.
 gdalinfo "$W/poly.burn" | grep -q '^Driver: BURN/'
 gdalinfo -oo VALUE=id "$W/poly.burn" | grep -q 'Type=Int32'

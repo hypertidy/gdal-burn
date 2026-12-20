@@ -19,6 +19,9 @@ Formats and commands will change.
   grid and burn options.
 - `gdal driver burn materialize`: write a burn as a raster of summed coverage,
   feature count, or last feature id.
+- `gdal driver burn zonal`: coverage-weighted weight, sum, mean, min and max
+  of a raster on the burn's grid, per feature, to CSV or Parquet. Each row
+  of the raster is read once, and only where the burn has records.
 - The BURN raster driver opens a burn directory as a one-band raster, so
   `gdalinfo`, `gdal_translate`, `gdalwarp` and friends read it directly.
   Open option `VALUE=coverage|count|id`. Values are computed per block from
@@ -29,6 +32,7 @@ Formats and commands will change.
 gdal driver burn create polygons.gpkg out.burn --like dem.tif
 gdal driver burn materialize out.burn coverage.tif
 gdal_translate -oo VALUE=id out.burn ids.tif
+gdal driver burn zonal out.burn dem.tif dem_by_polygon.parquet
 ```
 
 ## Build
@@ -66,8 +70,8 @@ docker run --rm -v $PWD:/data gdal-burn gdal driver burn create /data/in.gpkg /d
   reads all tables at open for now.
 - Arrow C Data Interface out of the burn (`ArrowArrayStream` per table) for
   Python and R. Tables are already written as Arrow batches.
-- `gdal driver burn zonal`: join a burn to a value raster and summarise by
-  feature.
+- Zonal on rasters that are not on the burn's grid, and more statistics
+  (quantiles, mode, weighted variance).
 - Rotated, rectilinear and curvilinear grids through index space.
 - The lab image: GEOS main, exactextract, the controlledburn Rust crate, and
   the November experiments as a differential harness.
