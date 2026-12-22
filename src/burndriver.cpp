@@ -25,12 +25,25 @@ GDALAlgorithm *BurnInstantiateAlgorithm(const std::vector<std::string> &aosPath)
         return gdalburn::NewMaterializeAlgorithm();
     if (aosPath[0] == "zonal")
         return gdalburn::NewZonalAlgorithm();
+    if (aosPath[0] == "convert")
+        return gdalburn::NewConvertAlgorithm();
+    if (aosPath[0] == "info")
+        return gdalburn::NewInfoAlgorithm();
     return nullptr;
 }
 
 }  // namespace
 
 extern "C" void CPL_DLL GDALRegisterMe();
+extern "C" void CPL_DLL GDALRegister_BURN();
+
+// GDAL looks up GDALRegister_BURN first in a plugin named gdal_BURN, and
+// reports an error when it is missing before falling back to
+// GDALRegisterMe; Python with exceptions on turns that into an exception.
+void GDALRegister_BURN()
+{
+    GDALRegisterMe();
+}
 
 void GDALRegisterMe()
 {
@@ -42,6 +55,7 @@ void GDALRegisterMe()
     auto poDriver = new GDALDriver();
     poDriver->SetDescription(DRIVER_NAME);
     poDriver->SetMetadataItem(GDAL_DCAP_RASTER, "YES");
+    poDriver->SetMetadataItem(GDAL_DCAP_VECTOR, "YES");
     poDriver->SetMetadataItem(GDAL_DMD_LONGNAME,
                               "Sparse burn tables (controlledburn)");
     poDriver->SetMetadataItem(GDAL_DMD_HELPTOPIC,
@@ -54,5 +68,7 @@ void GDALRegisterMe()
     poDriver->DeclareAlgorithm({"create"});
     poDriver->DeclareAlgorithm({"materialize"});
     poDriver->DeclareAlgorithm({"zonal"});
+    poDriver->DeclareAlgorithm({"convert"});
+    poDriver->DeclareAlgorithm({"info"});
     GetGDALDriverManager()->RegisterDriver(poDriver);
 }
