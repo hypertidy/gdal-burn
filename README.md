@@ -5,6 +5,8 @@ A GDAL plugin for sparse rasterization with
 lines and points onto a grid as tables of runs and boundary cells, with exact
 coverage fractions, and turn them into rasters only when needed.
 
+One of the [gdal-plugins](https://github.com/mdsumner/osgeo-upstream/tree/main/gdal-plugins) family.
+
 Status: working draft (Stage 2 of the
 [plan](https://claude.ai/artifact/RzMwwYBtEGWY3J9mNZYG9P), started early).
 The format is a draft ([FORMAT.md](FORMAT.md)) and will change before 1.0.
